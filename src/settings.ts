@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { helloSettingItems } from './hello/settings';
 import type { EditorOptions } from './editor';
 import { PRO_UI, isPro, proNotice } from './pro';
@@ -79,7 +79,7 @@ export class PlainTextTablesSettingTab extends PluginSettingTab {
 					: 'Free version: each table shows as text while the cursor is in it. Pro adds column alignment when you leave a table, and the command "Align the current table".',
 			},
 			// The Pro group comes after the settings of the plugin.
-			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'plain-text-tables', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 
