@@ -12,7 +12,7 @@ Move the cursor into a table with the arrow keys, or click a cell. The table sho
 
 <img src="https://raw.githubusercontent.com/theluckystrike/plain-text-tables/HEAD/docs/plain-text-tables.gif" alt="A note in Live Preview: the cursor moves into a reading list table, the table shows as Markdown text, a cell changes, and the table is drawn again when the cursor leaves" width="720">
 
-Free: table text in Live Preview for every table, the click on a cell, the command and the setting. Pro: column alignment when you leave a table, and a command that aligns the current table. $15 one time or $5 a month: [Sponsor](https://notemods.com/pro/go?p=plain-text-tables&s=readme).
+Free: table text in Live Preview for every table, the click on a cell, the command and the setting. Pro: column alignment when you leave a table, and a command that aligns the current table. $29 once or $9 a month: [Sponsor](https://notemods.com/pro/go?p=plain-text-tables&s=readme).
 
 ### Only the table with the cursor changes
 
