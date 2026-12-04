@@ -81,6 +81,8 @@ export default class PlainTextTablesPlugin extends Plugin {
 		removeAll();
 		resetCore();
 		resetPro();
+		this.pro = null;
+		this.settingTab = null;
 	}
 
 	/** The options that the editor part reads on each transaction. */

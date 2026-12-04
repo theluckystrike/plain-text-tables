@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import PlainTextTablesPlugin from '../src/main';
 import { DEFAULT_SETTINGS, effectiveOptions, normalizeSettings } from '../src/settings';
-import { findTableBy, hiddenLines } from '../src/tables';
+import { alignTable, cellCursor, findTable, findTableBy, hiddenLines, isRowLine, splitRow, textWidth } from '../src/tables';
 import manifest from '../manifest.json';
 import { GROWTH_LIMIT, growth } from './growth';
 
@@ -26,6 +26,52 @@ describe('PlainTextTablesPlugin', () => {
 		expect(effectiveOptions(s, false)).toEqual({ enabled: true, align: false });
 		expect(effectiveOptions(s, true)).toEqual({ enabled: true, align: true });
 		expect(effectiveOptions({ ...s, enabled: false }, false).enabled).toBe(false);
+	});
+
+	it('clears pro reference and disables editor options on onunload', () => {
+		const app = App.createConfigured__({ files: {} });
+		const plugin = new PlainTextTablesPlugin(app as never, manifest as never);
+		plugin.pro = {} as never;
+		plugin.onunload();
+		expect(plugin.pro).toBeNull();
+		expect(plugin.options()).toEqual({ enabled: false, align: false });
+	});
+});
+
+describe('defensive edge cases', () => {
+	it('hides BOM-prefixed CRLF front matter so pipe lines inside it are not tables', () => {
+		const lines = ['\uFEFF---\r', 'a | b\r', '---|---\r', '1 | 2\r', '---\r', '', '| x | y |\r', '| --- | --- |\r', '| 1 | 2 |\r'];
+		const hidden = hiddenLines(lines);
+		expect(hidden.slice(0, 5)).toEqual([true, true, true, true, true]);
+		expect(findTable(lines, 1)).toBeNull();
+		expect(findTable(lines, 6)).toEqual({ start: 6, end: 8 });
+	});
+
+	it('detects a table after a CRLF horizontal rule', () => {
+		const lines = ['---\r', '| a | b |\r', '| --- | --- |\r', '| 1 | 2 |\r'];
+		expect(findTable(lines, 1)).toEqual({ start: 1, end: 3 });
+	});
+
+	it('aligns BOM-prefixed and CRLF table lines without duplicating BOM or CR', () => {
+		const aligned = alignTable(['\uFEFF| a | bb |\r', '|---|---|\r', '| 111 | 2 |\r']);
+		expect(aligned).toEqual(['| a   | bb  |', '| --- | --- |', '| 111 | 2   |']);
+	});
+
+	it('guards nullish, empty, NaN, and non-integer inputs safely', () => {
+		expect(isRowLine(null as never)).toBe(false);
+		expect(splitRow(undefined as never)).toEqual([]);
+		expect(hiddenLines(null as never)).toEqual([]);
+		expect(findTable([], 0)).toBeNull();
+		expect(findTable(['| a | b |', '| --- | --- |'], Number.NaN)).toBeNull();
+		expect(findTable(['| a | b |', '| --- | --- |'], 1.5)).toBeNull();
+		expect(findTableBy(() => '| a | b |', Number.NaN, 0, () => false)).toBeNull();
+		expect(cellCursor('| a | b |', Number.NaN)).toBeNull();
+		expect(cellCursor('| a | b |', -1)).toBeNull();
+		expect(cellCursor(null as never, 0)).toBeNull();
+		expect(textWidth(null as never)).toBe(0);
+		expect(textWidth('')).toBe(0);
+		expect(alignTable(null as never)).toEqual([]);
+		expect(normalizeSettings('bad' as never)).toEqual(DEFAULT_SETTINGS);
 	});
 });
 

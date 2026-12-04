@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: PlainTextTablesSettings = {
 
 /** Fills gaps and drops bad values from saved data, so old or hand-edited data.json never breaks the plugin. */
 export function normalizeSettings(saved: Partial<PlainTextTablesSettings> | null | undefined): PlainTextTablesSettings {
-	const s = saved ?? {};
+	const s = saved && typeof saved === 'object' ? saved : {};
 	return {
 		enabled: typeof s.enabled === 'boolean' ? s.enabled : DEFAULT_SETTINGS.enabled,
 		align: typeof s.align === 'boolean' ? s.align : DEFAULT_SETTINGS.align,

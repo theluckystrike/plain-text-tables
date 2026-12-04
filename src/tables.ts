@@ -46,16 +46,29 @@ function pipeOffsets(line: string): number[] {
 	return out;
 }
 
+/** Strips a leading UTF-8 BOM if present. */
+function stripBom(line: string): string {
+	return line.startsWith('\uFEFF') ? line.slice(1) : line;
+}
+
+/** Runtime array check that preserves the readonly string[] type. */
+function isLinesArray(lines: readonly string[]): boolean {
+	return Array.isArray(lines);
+}
+
 /** True when the line can be a table row: it has a pipe, it is not in a quote, and it is not indented code. */
 export function isRowLine(line: string): boolean {
-	if (indentOf(line) >= 4) return false;
-	const t = line.trim();
+	if (typeof line !== 'string') return false;
+	const clean = stripBom(line);
+	if (indentOf(clean) >= 4) return false;
+	const t = clean.trim();
 	if (t === '' || t.startsWith('>')) return false;
-	return pipeOffsets(line).length > 0;
+	return pipeOffsets(clean).length > 0;
 }
 
 /** The cells of a row. A pipe at the start or the end of the row is an edge, not a cell border. */
 export function splitRow(line: string): Cell[] {
+	if (typeof line !== 'string') return [];
 	const borders = pipeOffsets(line);
 	const first = line.length - line.trimStart().length;
 	const last = line.trimEnd().length;
@@ -109,19 +122,22 @@ export function alignments(delimiter: string): (null | 'left' | 'center' | 'righ
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const HEADING = /^ {0,3}#{1,6}(\s|$)/;
-const RULE = /^ {0,3}([-*_])( *\1){2,} *$/;
+const RULE = /^ {0,3}([-*_])( *\1){2,} *\r?$/;
 
 /**
  * For each line: true when it is inside a fenced code block, a math block or the front matter (the fence lines too).
  * One pass from the top of the note.
  */
 export function hiddenLines(lines: readonly string[]): boolean[] {
+	if (!isLinesArray(lines) || lines.length === 0) return [];
 	const out = new Array<boolean>(lines.length).fill(false);
 	let i = 0;
 	// Front matter: "---" on the first line, up to the next "---" or "...".
-	if (lines.length > 0 && lines[0]!.trimEnd() === '---') {
+	const firstLine = typeof lines[0] === 'string' ? stripBom(lines[0]).trimEnd() : '';
+	if (firstLine === '---') {
 		for (let j = 1; j < lines.length; j++) {
-			const t = lines[j]!.trimEnd();
+			const raw = lines[j];
+			const t = typeof raw === 'string' ? raw.trimEnd() : '';
 			if (t === '---' || t === '...') {
 				for (let k = 0; k <= j; k++) out[k] = true;
 				i = j + 1;
@@ -132,7 +148,8 @@ export function hiddenLines(lines: readonly string[]): boolean[] {
 	let fence: { ch: string; len: number } | null = null;
 	let math = false;
 	for (; i < lines.length; i++) {
-		const line = lines[i]!;
+		const raw = lines[i];
+		const line = typeof raw === 'string' ? (i === 0 ? stripBom(raw) : raw) : '';
 		if (fence) {
 			out[i] = true;
 			const m = FENCE.exec(line);
@@ -173,7 +190,7 @@ function canPrecede(line: string | undefined): boolean {
  * above makes the header part of a paragraph, as in Obsidian).
  */
 export function findTableBy(get: (i: number) => string, count: number, at: number, hidden: (i: number) => boolean): TableLines | null {
-	if (at < 0 || at >= count) return null;
+	if (!Number.isInteger(at) || !Number.isFinite(count) || count <= 0 || at < 0 || at >= count) return null;
 	const row = (i: number): boolean => i >= 0 && i < count && !hidden(i) && isRowLine(get(i));
 	if (!row(at)) return null;
 	// The line above a header is not a row line, so the header is the first line of the run of row lines.
@@ -192,6 +209,7 @@ export function findTableBy(get: (i: number) => string, count: number, at: numbe
 
 /** findTableBy on an array of lines. */
 export function findTable(lines: readonly string[], at: number): TableLines | null {
+	if (!isLinesArray(lines) || lines.length === 0) return null;
 	const hidden = hiddenLines(lines);
 	return findTableBy((i) => lines[i]!, lines.length, at, (i) => hidden[i]!);
 }
@@ -201,6 +219,7 @@ export function findTable(lines: readonly string[], at: number): TableLines | nu
  * when the cell is empty. Null when the row has no such cell.
  */
 export function cellCursor(line: string, col: number): number | null {
+	if (typeof line !== 'string' || !Number.isInteger(col) || col < 0) return null;
 	const cell = splitRow(line)[col];
 	if (!cell) return null;
 	if (cell.text !== '') return cell.textTo;
@@ -245,6 +264,7 @@ let segmenter: Intl.Segmenter | null | undefined;
  * and emoji (also a ZWJ sequence such as a family), 0 for combining marks, else 1. ESTIMATE: fonts can differ.
  */
 export function textWidth(text: string): number {
+	if (typeof text !== 'string' || text.length === 0) return 0;
 	if (segmenter === undefined) segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 	if (!segmenter) {
 		let w = 0;
@@ -257,7 +277,8 @@ export function textWidth(text: string): number {
 }
 
 function pad(text: string, width: number, align: null | 'left' | 'center' | 'right'): string {
-	const gap = Math.max(0, width - textWidth(text));
+	const target = Number.isFinite(width) ? width : 0;
+	const gap = Math.max(0, target - textWidth(text));
 	if (align === 'right') return ' '.repeat(gap) + text;
 	if (align === 'center') {
 		const left = Math.floor(gap / 2);
@@ -273,12 +294,18 @@ function pad(text: string, width: number, align: null | 'left' | 'center' | 'rig
  * is not a delimiter row.
  */
 export function alignTable(lines: readonly string[]): string[] {
+	if (!isLinesArray(lines)) return [];
 	if (lines.length < 2 || !isDelimiterRow(lines[1]!)) return [...lines];
-	const indent = lines[0]!.slice(0, lines[0]!.length - lines[0]!.trimStart().length);
-	const header = splitRow(lines[0]!);
+	const firstLine = typeof lines[0] === 'string' ? stripBom(lines[0]).replace(/\r$/, '') : '';
+	const indent = firstLine.slice(0, firstLine.length - firstLine.trimStart().length);
+	const normalized = lines.map((l, idx) => {
+		const s = typeof l === 'string' ? l.replace(/\r$/, '') : '';
+		return idx === 0 ? stripBom(s) : s;
+	});
+	const header = splitRow(normalized[0]!);
 	const n = header.length;
-	const aligns = alignments(lines[1]!).slice(0, n);
-	const rows = lines.map((l) => splitRow(l).map((c) => c.text));
+	const aligns = alignments(normalized[1]!).slice(0, n);
+	const rows = normalized.map((l) => splitRow(l).map((c) => c.text));
 	const widths = new Array<number>(n).fill(3);
 	rows.forEach((cells, r) => {
 		if (r === 1) return;

@@ -175,11 +175,14 @@ function dropMark(view: EditorView, anchor: number): void {
 function lineDecorations(state: EditorState): DecorationSet {
 	const s = state.field(shownField, false);
 	if (!s || !state.field(editorLivePreviewField, false)) return Decoration.none;
+	if (!Number.isFinite(s.from) || !Number.isFinite(s.to)) return Decoration.none;
 	const b = new RangeSetBuilder<Decoration>();
 	const deco = Decoration.line({ class: 'ptt-text-line' });
 	const doc = state.doc;
-	const first = doc.lineAt(Math.min(s.from, doc.length)).number;
-	const last = doc.lineAt(Math.min(s.to, doc.length)).number;
+	const fromPos = Math.max(0, Math.min(s.from, doc.length));
+	const toPos = Math.max(fromPos, Math.min(s.to, doc.length));
+	const first = doc.lineAt(fromPos).number;
+	const last = doc.lineAt(toPos).number;
 	for (let n = first; n <= last; n++) b.add(doc.line(n).from, doc.line(n).from, deco);
 	return b.finish();
 }
@@ -208,7 +211,7 @@ function alignLater(view: EditorView, left: Shown): void {
 		if (head >= t.from && head <= t.to) return;
 		const text = tableText(state.doc, t);
 		if (text === left.base) return;
-		const aligned = alignTable(text.split('\n')).join('\n');
+		const aligned = alignTable(text.split(/\r?\n/)).join('\n');
 		if (aligned === text) return;
 		dispatchAlign(view, t.from, t.to, aligned);
 	}, 0);
