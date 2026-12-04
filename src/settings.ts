@@ -79,7 +79,24 @@ export class PlainTextTablesSettingTab extends PluginSettingTab {
 					: 'Free version: each table shows as text while the cursor is in it. Pro adds column alignment when you leave a table, and the command "Align the current table".',
 			},
 			// The Pro group comes after the settings of the plugin.
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'plain-text-tables', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'plain-text-tables',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Automatically align table columns when your cursor leaves an edited table',
+							'Run the Align the current table command on demand from the command palette',
+							'Revert automatic column padding cleanly with a single Undo step',
+						],
+					});
+				},
+			},
+			...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 		];
 	}
 
